@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>KP Code Generator</title>
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- Theme & Status Bar -->
+<meta name="theme-color" content="#34d399">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KP Codes">
+
+<!-- App Icons -->
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
+<link rel="apple-touch-icon" sizes="144x144" href="icon-144.png">
+<link rel="apple-touch-icon" sizes="128x128" href="icon-128.png">
+
+<!-- SEO / OG -->
+<meta name="description" content="Katarungang Pambarangay Dynamic Access Code Generator — 10-minute rolling codes.">
+<meta name="application-name" content="KP Code Generator">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #060810;
+    --surface: #0c0f18;
+    --surface2: #111520;
+    --surface3: #161c28;
+    --border: rgba(52,211,153,0.1);
+    --border-bright: rgba(52,211,153,0.3);
+    --green: #34d399;
+    --green-glow: rgba(52,211,153,0.18);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.08);
+    --blue: #60a5fa;
+    --red: #f87171;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --text: #e2e8f0;
+    --text-muted: #4b5563;
+    --text-mid: #94a3b8;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 32px 16px 48px;
+    padding-top: calc(32px + env(safe-area-inset-top));
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+    padding-left: calc(16px + env(safe-area-inset-left));
+    padding-right: calc(16px + env(safe-area-inset-right));
+    overflow-x: hidden;
+  }
+
+  /* PWA Install Banner */
+  #pwa-install-bar {
+    position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface3); border: 1px solid var(--border-bright);
+    border-radius: 14px; padding: 10px 16px;
+    font-size: 0.72rem; font-family: 'Space Mono', monospace; color: var(--text-mid);
+    display: flex; align-items: center; gap: 10px; z-index: 1000;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    animation: slideUp 0.4s cubic-bezier(.22,1,.36,1) both;
+    white-space: nowrap;
+  }
+  #pwa-install-bar.hidden { display: none !important; }
+  #pwa-install-btn {
+    background: var(--green); color: #060810;
+    border: none; border-radius: 8px; padding: 6px 14px;
+    font-family: 'Syne', sans-serif; font-size: 0.78rem; font-weight: 800;
+    cursor: pointer; flex-shrink: 0;
+  }
+  #pwa-dismiss-btn {
+    background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem; padding: 0 2px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(52,211,153,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(52,211,153,0.025) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .orb1 { position: fixed; top: -15%; right: -10%; width: 700px; height: 700px; background: radial-gradient(circle, rgba(52,211,153,0.055) 0%, transparent 65%); pointer-events: none; z-index: 0; }
+  .orb2 { position: fixed; bottom: -20%; left: -10%; width: 500px; height: 500px; background: radial-gradient(circle, rgba(96,165,250,0.04) 0%, transparent 65%); pointer-events: none; z-index: 0; }
+
+  .container { position: relative; z-index: 1; width: 100%; max-width: 560px; display: flex; flex-direction: column; }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 28px; animation: slideDown 0.5s cubic-bezier(.22,1,.36,1) both; }
+
+  .badge-top {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--green-glow); border: 1px solid var(--border-bright);
+    border-radius: 100px; padding: 5px 16px;
+    font-size: 0.62rem; font-family: 'Space Mono', monospace;
+    color: var(--green); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 18px;
+  }
+
+  .pulse-dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: pulseDot 1.8s ease infinite; }
+  @keyframes pulseDot { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(52,211,153,0.5)} 50%{opacity:0.5;box-shadow:0 0 0 5px rgba(52,211,153,0)} }
+
+  .title { font-family: 'Syne', sans-serif; font-size: 2.4rem; font-weight: 900; letter-spacing: -1.5px; line-height: 1.05; color: var(--text); margin-bottom: 8px; }
+  .title em { color: var(--green); font-style: normal; }
+  .subtitle { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.4px; }
+
+  /* Card */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 0 60px rgba(52,211,153,0.07), 0 30px 70px rgba(0,0,0,0.55);
+    animation: slideUp 0.55s cubic-bezier(.22,1,.36,1) 0.08s both;
+    transition: border-color 0.5s, box-shadow 0.5s;
+  }
+
+  /* Countdown Banner */
+  .countdown-banner {
+    background: linear-gradient(90deg, rgba(52,211,153,0.06), rgba(52,211,153,0.02));
+    border-bottom: 1px solid var(--border); padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .countdown-left { display: flex; align-items: center; gap: 10px; }
+  .countdown-icon { width: 32px; height: 32px; background: var(--green-glow); border: 1px solid var(--border-bright); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+  .countdown-label { font-size: 0.65rem; font-family: 'Space Mono', monospace; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 2px; }
+  .countdown-time { font-family: 'Syne', sans-serif; font-size: 1.15rem; font-weight: 900; color: var(--green); letter-spacing: 0.5px; transition: color 0.3s; }
+  .countdown-time.urgent { color: var(--amber); }
+  .countdown-time.critical { color: var(--red); animation: blink 0.6s ease infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .progress-wrap { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .progress-pct { font-size: 0.62rem; font-family: 'Space Mono', monospace; color: var(--text-muted); }
+  .progress-track { width: 100%; height: 5px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 100px; transition: width 1s linear, background 1s; }
+
+  /* Slot chips */
+  .slot-section { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .slot-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .slot-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 4px; text-align: center; min-width: 0; overflow: hidden; }
+  .slot-chip.active { border-color: var(--green); background: rgba(52,211,153,0.07); box-shadow: 0 0 12px rgba(52,211,153,0.12); }
+  .chip-val { font-family: 'Syne', sans-serif; font-size: 0.82rem; font-weight: 900; color: var(--green); line-height: 1; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip-lbl { font-size: 0.45rem; font-family: 'Space Mono', monospace; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot-chip:not(.active) .chip-val { color: var(--text-mid); }
+
+  /* Code section */
+  .code-section { padding: 22px 24px; border-bottom: 1px solid var(--border); }
+  .section-label { font-size: 0.6rem; font-family: 'Space Mono', monospace; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  .code-terminal { background: #030508; border: 1px solid var(--border-bright); border-radius: 14px; padding: 6px; position: relative; overflow: hidden; }
+  .terminal-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px 6px; border-bottom: 1px solid rgba(255,255,255,0.04); margin-bottom: 4px; }
+  .tb-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .tb-dot:nth-child(1){background:#f87171} .tb-dot:nth-child(2){background:#fbbf24} .tb-dot:nth-child(3){background:#34d399}
+  .tb-title { font-size: 0.58rem; font-family: 'Space Mono', monospace; color: var(--text-muted); letter-spacing: 1px; margin-left: auto; }
+
+  .code-line { padding: 12px 14px 16px; font-family: 'Space Mono', monospace; font-size: 0.82rem; line-height: 2.2; word-break: break-all; position: relative; }
+  .code-line::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg, transparent 0%, var(--green) 50%, transparent 100%); animation: scan 4s ease-in-out infinite; opacity: 0.6; }
+  @keyframes scan { 0%,100%{transform:translateY(0);opacity:0} 10%{opacity:1} 90%{opacity:0.5} 95%{transform:translateY(80px)} }
+
+  .c-kp{color:var(--amber);font-weight:700} .c-sep{color:var(--text-muted)} .c-s1{color:var(--blue)} .c-s2{color:var(--purple)} .c-s3{color:var(--pink)} .c-s4{color:var(--green)} .c-s5{color:var(--amber);font-weight:700}
+
+  .code-legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 8px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 0.57rem; font-family: 'Space Mono', monospace; color: var(--text-muted); }
+  .legend-dot { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Copy */
+  .copy-section { padding: 16px 24px 22px; }
+  .copy-full-code { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; font-family: 'Space Mono', monospace; font-size: 0.78rem; color: var(--green); word-break: break-all; letter-spacing: 0.3px; margin-bottom: 12px; line-height: 1.6; user-select: all; cursor: text; }
+  .copy-btn { width: 100%; border: none; border-radius: 12px; padding: 14px; cursor: pointer; font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800; color: #060810; letter-spacing: 0.3px; background: linear-gradient(135deg, var(--green), #059669); display: flex; align-items: center; justify-content: center; gap: 9px; transition: all 0.2s ease; position: relative; overflow: hidden; }
+  .copy-btn::after { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,0.15),transparent); opacity:0; transition:opacity 0.2s; }
+  .copy-btn:hover::after{opacity:1} .copy-btn:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(52,211,153,0.28)} .copy-btn:active{transform:translateY(0)}
+  .copy-btn.copied { background: linear-gradient(135deg, #059669, #047857); }
+
+  /* Warning */
+  .warning-strip { margin: 0 24px 20px; background: var(--amber-dim); border: 1px solid rgba(251,191,36,0.15); border-radius: 10px; padding: 10px 14px; display: flex; align-items: flex-start; gap: 10px; }
+  .warn-ico { color: var(--amber); font-size: 0.85rem; margin-top: 1px; flex-shrink: 0; }
+  .warn-txt { font-size: 0.73rem; color: #d97706; line-height: 1.5; }
+  .warn-txt strong { color: var(--amber); }
+
+  /* Info row */
+  .info-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; border-top: 1px solid var(--border); }
+  .info-cell { padding: 14px 18px; border-right: 1px solid var(--border); }
+  .info-cell:last-child { border-right: none; }
+  .ic-label { font-size: 0.58rem; font-family: 'Space Mono', monospace; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; }
+  .ic-value { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+  .ic-value.green { color: var(--green); } .ic-value.amber { color: var(--amber); }
+
+  /* Clock */
+  .clock-footer { border-top: 1px solid var(--border); padding: 12px 24px; font-family: 'Space Mono', monospace; font-size: 0.68rem; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #live-clock { color: var(--text-mid); font-weight: 700; }
+
+  /* Footer */
+  .footer { text-align: center; margin-top: 18px; font-size: 0.63rem; font-family: 'Space Mono', monospace; color: var(--text-muted); animation: slideUp 0.5s cubic-bezier(.22,1,.36,1) 0.2s both; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(16px); background: var(--green); color: #060810; font-family: 'Syne', sans-serif; font-weight: 900; font-size: 0.85rem; padding: 10px 24px; border-radius: 100px; opacity: 0; pointer-events: none; transition: all 0.3s cubic-bezier(.22,1,.36,1); z-index: 999; white-space: nowrap; box-shadow: 0 8px 24px rgba(52,211,153,0.35); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @keyframes slideDown { from{opacity:0;transform:translateY(-14px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideUp   { from{opacity:0;transform:translateY(14px)}  to{opacity:1;transform:translateY(0)} }
+
+  @media(max-width:420px) {
+    .title{font-size:1.9rem}
+    .info-row{grid-template-columns:1fr 1fr}
+    .info-cell:nth-child(2){border-right:none}
+    .info-cell:nth-child(3){grid-column:1/-1;border-top:1px solid var(--border);border-right:none}
+  }
+</style>
+</head>
+<body>
+<div class="orb1"></div>
+<div class="orb2"></div>
+
+<div class="container">
+  <div class="header">
+    <div class="badge-top"><div class="pulse-dot"></div>KPS Admin · Sec Jerick</div>
+    <div class="title">Dynamic Code<br><em>Generator</em></div>
+    <div class="subtitle">Katarungang Pambarangay System · Expires every 10 minutes</div>
+  </div>
+
+  <div class="card">
+    <!-- Countdown -->
+    <div class="countdown-banner">
+      <div class="countdown-left">
+        <div class="countdown-icon">⏱</div>
+        <div>
+          <div class="countdown-label">Code Expires In</div>
+          <div class="countdown-time" id="cd-time">—</div>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-pct" id="cd-pct">—</div>
+        <div class="progress-track"><div class="progress-fill" id="cd-bar" style="width:100%;"></div></div>
+      </div>
+    </div>
+
+    <!-- Slot chips -->
+    <div class="slot-section">
+      <div class="slot-grid" id="slot-chips"></div>
+    </div>
+
+    <!-- Code display -->
+    <div class="code-section">
+      <div class="section-label">Generated Access Code</div>
+      <div class="code-terminal">
+        <div class="terminal-bar">
+          <div class="tb-dot"></div><div class="tb-dot"></div><div class="tb-dot"></div>
+          <div class="tb-title">KP-SYSTEM :: ACCESS_CODE_v2</div>
+        </div>
+        <div class="code-line" id="code-display">—</div>
+        <div class="code-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>Prefix</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#60a5fa"></div>Rotated Salt+Anchor</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#a78bfa"></div>Numeric Hash</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#f472b6"></div>XOR Mirror (hex)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#34d399"></div>Salt+Slot+Salt</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>Day Code</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Copy -->
+    <div class="copy-section">
+      <div class="copy-full-code" id="copy-plain-code" title="Click to select">—</div>
+      <button class="copy-btn" id="copy-btn" onclick="copyCode()">
+        <span id="copy-icon">⎘</span>
+        <span id="copy-label">Copy Code to Clipboard</span>
+      </button>
+    </div>
+
+    <!-- Warning -->
+    <div class="warning-strip">
+      <div class="warn-ico">⚠</div>
+      <div class="warn-txt"><strong>Confidential:</strong> Code auto-rotates every 10 minutes across 6 daily slots. Share only with verified staff. Never post publicly.</div>
+    </div>
+
+    <!-- Info row -->
+    <div class="info-row">
+      <div class="info-cell"><div class="ic-label">Length</div><div class="ic-value green" id="info-len">—</div></div>
+      <div class="info-cell"><div class="ic-label">Current Slot</div><div class="ic-value amber" id="info-slot">—</div></div>
+      <div class="info-cell"><div class="ic-label">Valid Until</div><div class="ic-value" id="info-until">—</div></div>
+    </div>
+
+    <!-- Clock -->
+    <div class="clock-footer">
+      <span>SYSTEM CLOCK</span>
+      <span id="live-clock">—</span>
+    </div>
+  </div>
+
+  <div class="footer">Sec Jerick · RBIS Admin · KPS v2.0 · 10-min rolling codes · 35-char</div>
+</div>
+
+<div class="toast" id="toast">✓ Copied to Clipboard</div>
+
+<script>
+  // ── EXACT SAME ALGORITHM AS index.html ──
+  function generateKPCode(d) {
+    d = d || new Date();
+    const Y = d.getFullYear(), M = d.getMonth(), D = d.getDate();
+    const H = d.getHours(), slot = Math.floor(d.getMinutes() / 10);
+    const S1 = 'SJKP', S2 = 'Brgy', S3 = 'masa';
+    const numHash = String((Y * 31 + M * 17 + D * 13 + H * 7 + slot * 3) % 99999).padStart(5, '0');
+    const rot = (H + slot + D) % 26;
+    function rA(s) {
+      return s.split('').map(c => {
+        if (c >= 'A' && c <= 'Z') return String.fromCharCode(((c.charCodeAt(0) - 65 + rot) % 26) + 65);
+        if (c >= 'a' && c <= 'z') return String.fromCharCode(((c.charCodeAt(0) - 97 + rot) % 26) + 97);
+        return c;
+      }).join('');
+    }
+    const xorVal = ((D + M + H) ^ (slot * 5 + Y % 100)).toString(16).toUpperCase().padStart(4, '0');
+    const slotChar = String.fromCharCode(65 + slot); // A–F
+    const dayCode = ['SN','MN','TU','WD','TH','FR','ST'][d.getDay()];
+    const p1 = rA(S1) + rA('1809');
+    const p2 = numHash;
+    const p3 = xorVal;
+    const p4 = rA(S2) + slotChar + rA(S3);
+    const p5 = dayCode;
+    return { full: `KP-${p1}-${p2}-${p3}-${p4}-${p5}`, p1, p2, p3, p4, p5, slot, rot, H, D, M, Y };
+  }
+
+  let currentCode = '';
+  let lastSlot = -1;
+
+  function tick() {
+    const now = new Date();
+    const r = generateKPCode(now);
+    currentCode = r.full;
+
+    // ── Code colored display ──
+    document.getElementById('code-display').innerHTML =
+      `<span class="c-kp">KP</span><span class="c-sep">-</span>` +
+      `<span class="c-s1">${r.p1}</span><span class="c-sep">-</span>` +
+      `<span class="c-s2">${r.p2}</span><span class="c-sep">-</span>` +
+      `<span class="c-s3">${r.p3}</span><span class="c-sep">-</span>` +
+      `<span class="c-s4">${r.p4}</span><span class="c-sep">-</span>` +
+      `<span class="c-s5">${r.p5}</span>`;
+    document.getElementById('copy-plain-code').textContent = r.full;
+
+    // ── Slot chips ──
+    const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const chips = [
+      { lbl:'Year',   val: r.Y },
+      { lbl:'Month',  val: r.M },
+      { lbl:'Day',    val: r.D },
+      { lbl:'Hour',   val: String(r.H).padStart(2,'0') },
+      { lbl:'Slot',   val: r.slot, active: true },
+      { lbl:'Rot',    val: r.rot },
+      { lbl:'Wday',   val: DAYS[now.getDay()].slice(0,3).toUpperCase() },
+    ];
+    document.getElementById('slot-chips').innerHTML = chips.map(c =>
+      `<div class="slot-chip${c.active?' active':''}">
+        <div class="chip-val">${c.val}</div>
+        <div class="chip-lbl">${c.lbl}</div>
+      </div>`
+    ).join('');
+
+    // ── Countdown ──
+    const slot = r.slot;
+    const slotEnd = new Date(now);
+    slotEnd.setMinutes((slot + 1) * 10, 0, 0);
+    const msLeft = slotEnd - now;
+    const totalMs = 600000;
+    const pct = (msLeft / totalMs) * 100;
+    const m = Math.floor(msLeft / 60000);
+    const s = Math.floor((msLeft % 60000) / 1000);
+
+    const cdEl = document.getElementById('cd-time');
+    cdEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    cdEl.className = 'countdown-time' + (m === 0 && s < 30 ? ' critical' : m === 0 ? ' urgent' : '');
+
+    document.getElementById('cd-pct').textContent = Math.round(pct) + '%';
+    const bar = document.getElementById('cd-bar');
+    bar.style.width = pct + '%';
+    bar.style.background = pct > 40 ? 'var(--green)' : pct > 15 ? 'linear-gradient(90deg,var(--amber),var(--green))' : 'var(--red)';
+
+    // ── Info cells ──
+    const untilH = String(slotEnd.getHours()).padStart(2,'0');
+    const untilM = String(slotEnd.getMinutes()).padStart(2,'0');
+    document.getElementById('info-until').textContent = `${untilH}:${untilM}`;
+    document.getElementById('info-slot').textContent = `${slot + 1} of 6`;
+    document.getElementById('info-len').textContent = r.full.length + ' chars';
+
+    // ── Clock ──
+    document.getElementById('live-clock').textContent =
+      now.toLocaleDateString('en-PH', {weekday:'short',month:'short',day:'numeric'}) +
+      ' · ' + now.toLocaleTimeString('en-PH', {hour12:true,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+    // ── Slot change flash ──
+    if (lastSlot !== -1 && slot !== lastSlot) {
+      const card = document.querySelector('.card');
+      card.style.borderColor = 'var(--green)';
+      card.style.boxShadow = '0 0 50px rgba(52,211,153,0.25)';
+      setTimeout(() => { card.style.borderColor = ''; card.style.boxShadow = ''; }, 1800);
+    }
+    lastSlot = slot;
+  }
+
+  function copyCode() {
+    if (!currentCode) return;
+    const btn = document.getElementById('copy-btn');
+    const doSuccess = () => {
+      btn.classList.add('copied');
+      document.getElementById('copy-label').textContent = 'Copied!';
+      document.getElementById('copy-icon').textContent = '✓';
+      const t = document.getElementById('toast');
+      t.classList.add('show');
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        document.getElementById('copy-label').textContent = 'Copy Code to Clipboard';
+        document.getElementById('copy-icon').textContent = '⎘';
+        t.classList.remove('show');
+      }, 2500);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(currentCode).then(doSuccess).catch(fallback);
+    } else { fallback(); }
+    function fallback() {
+      const ta = Object.assign(document.createElement('textarea'), { value: currentCode });
+      Object.assign(ta.style, {position:'fixed',opacity:'0'});
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); doSuccess(); } catch(e){}
+      document.body.removeChild(ta);
+    }
+  }
+
+  tick();
+  setInterval(tick, 1000);
+</script>
+<div id="pwa-install-bar" class="hidden">
+  <span>📲 Add KP Codes to Home Screen</span>
+  <button id="pwa-install-btn">Install</button>
+  <button id="pwa-dismiss-btn">✕</button>
+</div>
+
+<script>
+  // Service Worker Registration
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW registration failed:', err));
+    });
+  }
+
+  // PWA Install Prompt
+  let deferredPrompt;
+  const bar = document.getElementById('pwa-install-bar');
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    bar.classList.remove('hidden');
+  });
+  document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    bar.classList.add('hidden');
+  });
+  document.getElementById('pwa-dismiss-btn').addEventListener('click', () => {
+    bar.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => { bar.classList.add('hidden'); });
+</script>
+</body>
+</html>
